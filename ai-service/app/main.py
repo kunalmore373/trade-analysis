@@ -4,6 +4,7 @@ from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from app.ocr.gemini_vision import GeminiVisionProvider
 from app.ocr.opencv_prep import straighten_page
 from app.schemas import ExtractionResponse
+from app.validation import validate_row 
 
 load_dotenv()
 
@@ -32,4 +33,5 @@ async def extract_trades(
     raw_bytes = await file.read() #reads the photo into memory without saving sensitive images to disk
     clean_bytes = straighten_page(raw_bytes) #runs your OpenCV 4-corner alignment first
     rows = ocr_provider.extract_rows(clean_bytes, file.content_type or "image/jpeg") #calls GeminiVisionProvider on the straightened image
-    return ExtractionResponse(rows=rows, provider="gemini") # validate the dat with pydantic schema and then return as json 
+    validated_rows = [validate_row(r) for r in rows ] # validate the each row before returning 
+    return ExtractionResponse(rows=validated_rows, provider="gemini") # validate the dat with pydantic schema and then return as json 

@@ -18,6 +18,7 @@ class ExtractedTradeRow(BaseModel):
     followed_plan: Optional[Literal["Y", "N"]] = None
     note: Optional[str] = None
     unclear_fields: list[str] = []
+    doubtful_fields: list[str] = []
 
 #use to send back to express
 class ExtractionResponse(BaseModel):
