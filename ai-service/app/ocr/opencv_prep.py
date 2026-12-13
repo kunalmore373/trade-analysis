@@ -24,7 +24,7 @@ def straighten_page(image_bytes: bytes) -> bytes:
     if img is None:
         return image_bytes #return if img is corrupt or not valid 
 
-    gray = cv2.cvtColor(img, cv2.COLOR_) # convert to grey scale BGR2GRAY
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) # convert to grey scale BGR2GRAY
     _, thresh = cv2.threshold(gray, 80, 255, cv2.THRESH_BINARY_INV) 
     contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 

@@ -1,7 +1,7 @@
 from typing import Literal, Optional
 from pydantic import BaseModel
 
-
+# format data and use to validate the extract ocr data whether it is present in exact rquired format or not  
 class ExtractedTradeRow(BaseModel):
     entry_time: Optional[str] = None
     symbol: Optional[str] = None
@@ -19,7 +19,7 @@ class ExtractedTradeRow(BaseModel):
     note: Optional[str] = None
     unclear_fields: list[str] = []
 
-
+#use to send back to express
 class ExtractionResponse(BaseModel):
-    rows: list[ExtractedTradeRow]
-    provider: str
+    rows: list[ExtractedTradeRow] #rows
+    provider: str #use to keep log to know which ocr engine produced the result
