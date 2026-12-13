@@ -57,7 +57,7 @@ def validate_row(row: ExtractedTradeRow) -> ExtractedTradeRow:
     else:
         row.setup_code = row.setup_code.strip().upper()
 
-    if not row.emotion_code or row.emotion_code.strip().upper() not in VALID_EMOTIONS # remove space in emotion code and check with VALID_EMOTIONS:
+    if not row.emotion_code or row.emotion_code.strip().upper() not in VALID_EMOTIONS : # remove space in emotion code and check with VALID_EMOTIONS:
         doubtful.add("emotion_code")
     else:
         row.emotion_code = row.emotion_code.strip().upper()
