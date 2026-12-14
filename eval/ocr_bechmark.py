@@ -63,5 +63,3 @@ for field in FIELDS:
 
 overall = (total_hits / total_cells * 100) if total_cells else 0.0
 print(f"\nOVERALL FIELD ACCURACY: {total_hits}/{total_cells} ({overall:.1f}%)")
-
-#comments 
