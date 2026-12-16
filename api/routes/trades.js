@@ -8,6 +8,16 @@ const router = express.Router();
 // Protect every /api/trades route
 router.use(requireAuth);
 
+function parseFollowedPlan(val) {
+    if (typeof val === "boolean") return val;
+    if (typeof val === "string") {
+        const u = val.trim().toUpperCase();
+        if (u === "Y" || u === "TRUE") return true;
+        if (u === "N" || u === "FALSE") return false;
+    }
+    return undefined;
+}
+
 // GET /api/trades?symbol=RELIANCE&tradeType=I&setupCode=BO&from=2026-12-01&to=2026-12-31
 // use for filtering the trades based on symbol, tradetype , setupcode , verified and from/to dates
 // so in req it will recieve the data on which filter will be applied 
@@ -31,11 +41,11 @@ router.get("/", async (req, res) => {
         }
         if (from || to) {
             filter.entryTime = {};
-            if (from) filter.entryTime.$gte = new Date(from); //MongoDb fucntion $gte -> greater than or equal 
-            if (to) filter.entryTime.$lte = new Date(to); //MongoDB function $lte -> lesser than or equal to
+            if (from) filter.entryTime.$gte = new Date(from);
+            if (to) filter.entryTime.$lte = new Date(to);
         }
 
-        const trades = await Trade.find(filter).sort({ entryTime: -1 }); // return only matching trades as per filter in sorted order 
+        const trades = await Trade.find(filter).sort({ entryTime: -1 });
         return res.json({ count: trades.length, trades });
     } catch (err) {
         console.error("GET /api/trades error:", err.message);
@@ -84,7 +94,7 @@ router.post("/", async (req, res) => {
             exitPrice: exitPrice !== undefined && exitPrice !== null ? Number(exitPrice) : undefined,
             setupCode: setupCode ? String(setupCode).trim().toUpperCase() : undefined,
             emotionCode: emotionCode ? String(emotionCode).trim().toUpperCase() : undefined,
-            followedPlan: followedPlan ? String(followedPlan).trim().toUpperCase() : undefined,
+            followedPlan: parseFollowedPlan(followedPlan),
             note: note ? String(note).trim() : "",
             source: "manual",
             verified: true,
@@ -142,7 +152,9 @@ router.put("/:id", async (req, res) => {
 
         //log and update the updated time 
         if (updates.entryTime) updates.entryTime = new Date(updates.entryTime);
-        if (updates.exitTime) updates.exitTime = new Date(updates.exitTime);
+        if (updates.followedPlan !== undefined) {
+            updates.followedPlan = parseFollowedPlan(updates.followedPlan);
+        }
 
         //update in database
         const trade = await Trade.findOneAndUpdate(
