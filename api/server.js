@@ -3,6 +3,8 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const connectDB = require("./config/db");
+const rateLimit = require("express-rate-limit");
+const authRoutes = require("./routes/auth");
 
 // Register all 5 models & indexes on startup
 require("./models/User");
@@ -16,6 +18,15 @@ const app = express();
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
 app.use(express.json({ limit: "1mb" }));
+
+//rate limitting function 
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, //time window (15min)
+    max: 30, // max request 30 per 15 min 
+    message: { error: "Too many auth requests, please try again later." },
+});
+
+app.use("/api/auth", authLimiter, authRoutes);
 
 app.get("/api/health", (req, res) => {
     res.json({ status: "ok", db: "connected" });

@@ -49,7 +49,7 @@ router.post("/register", async (req, res) => {
             consentAcceptedAt: new Date(),
         });
 
-        return res.status(201).json({ token: signToken(user._id), user: sanitizeUser(user) });
+        return res.status(201).json({ token: signToken(user._id), user: sanitizeUser(user) });//create and store the user token and also return structure user detail by sanitize user func
     } catch (err) {
         return res.status(500).json({ error: "Registration failed" });
     }
@@ -73,7 +73,7 @@ router.post("/login", async (req, res) => {
             return res.status(401).json({ error: "Invalid credentials" });
         }
 
-        return res.json({ token: signToken(user._id), user: sanitizeUser(user) });
+        return res.json({ token: signToken(user._id), user: sanitizeUser(user) }); //similar to register create a token so no user has to again has to store the token
     } catch {
         return res.status(500).json({ error: "Login failed" });
     }
@@ -81,6 +81,7 @@ router.post("/login", async (req, res) => {
 
 // GET /api/auth/me
 router.get("/me", requireAuth, async (req, res) => {
+    //use to send user detail using user id 
     const user = await User.findById(req.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     return res.json({ user: sanitizeUser(user) });
@@ -91,14 +92,14 @@ router.put("/rules", requireAuth, async (req, res) => {
     try {
         const { capital, maxTradesPerDay, maxRiskPct, coolingOffMinutes } = req.body;
         const updates = {};
-        if (capital !== undefined && Number(capital) > 0) updates.capital = Number(capital);
-        if (maxTradesPerDay !== undefined && Number(maxTradesPerDay) >= 1) {
+        if (capital !== undefined && Number(capital) > 0) updates.capital = Number(capital);//store capital if it is valid
+        if (maxTradesPerDay !== undefined && Number(maxTradesPerDay) >= 1) { //store max trades per day if valid 
             updates["rules.maxTradesPerDay"] = Number(maxTradesPerDay);
         }
-        if (maxRiskPct !== undefined && Number(maxRiskPct) > 0) {
+        if (maxRiskPct !== undefined && Number(maxRiskPct) > 0) {//store max Risk pct if valid 
             updates["rules.maxRiskPct"] = Number(maxRiskPct);
         }
-        if (coolingOffMinutes !== undefined && Number(coolingOffMinutes) >= 0) {
+        if (coolingOffMinutes !== undefined && Number(coolingOffMinutes) >= 0) { //store cooling off min if valid
             updates["rules.coolingOffMinutes"] = Number(coolingOffMinutes);
         }
 
@@ -109,7 +110,8 @@ router.put("/rules", requireAuth, async (req, res) => {
         );
         if (!user) return res.status(404).json({ error: "User not found" });
         return res.json({ user: sanitizeUser(user) });
-    } catch {
+    }
+    catch {
         return res.status(400).json({ error: "Invalid rule values" });
     }
 });
