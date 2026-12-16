@@ -26,11 +26,15 @@ const authLimiter = rateLimit({
     message: { error: "Too many auth requests, please try again later." },
 });
 
+//auth routes
 app.use("/api/auth", authLimiter, authRoutes);
-
 app.get("/api/health", (req, res) => {
     res.json({ status: "ok", db: "connected" });
 });
+
+//trade routes
+app.use("/api/trades", require("./routes/trades"));
+app.use("/api/account", require("./routes/account"));
 
 const PORT = process.env.PORT || 5000;
 

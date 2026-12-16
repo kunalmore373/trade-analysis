@@ -10,6 +10,8 @@ router.use(requireAuth);
 
 // GET /api/trades?symbol=RELIANCE&tradeType=I&setupCode=BO&from=2026-12-01&to=2026-12-31
 // use for filtering the trades based on symbol, tradetype , setupcode , verified and from/to dates
+// so in req it will recieve the data on which filter will be applied 
+// for eg :- req -> {symbol=RELIANCE&tradeType=I&setupCode=BO&from=2026-12-01&to=2026-12-31}
 router.get("/", async (req, res) => {
     try {
         const filter = { userId: req.userId };
@@ -29,11 +31,11 @@ router.get("/", async (req, res) => {
         }
         if (from || to) {
             filter.entryTime = {};
-            if (from) filter.entryTime.$gte = new Date(from);
-            if (to) filter.entryTime.$lte = new Date(to);
+            if (from) filter.entryTime.$gte = new Date(from); //MongoDb fucntion $gte -> greater than or equal 
+            if (to) filter.entryTime.$lte = new Date(to); //MongoDB function $lte -> lesser than or equal to
         }
 
-        const trades = await Trade.find(filter).sort({ entryTime: -1 });
+        const trades = await Trade.find(filter).sort({ entryTime: -1 }); // return only matching trades as per filter in sorted order 
         return res.json({ count: trades.length, trades });
     } catch (err) {
         console.error("GET /api/trades error:", err.message);
@@ -42,6 +44,7 @@ router.get("/", async (req, res) => {
 });
 
 // POST /api/trades (Manual Trade Entry)
+// use to create or make an entry of trade manually 
 router.post("/", async (req, res) => {
     try {
         const {
@@ -98,12 +101,14 @@ router.post("/", async (req, res) => {
 });
 
 // PUT /api/trades/:id
+//use to update any values of the trade schemas 
 router.put("/:id", async (req, res) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({ error: "Invalid trade ID" });
         }
 
+        //ONLY GIVEN FIELDS ARE ALLOWED TO UPDATE
         const allowedFields = [
             "entryTime",
             "symbol",
@@ -123,18 +128,23 @@ router.put("/:id", async (req, res) => {
         ];
 
         const updates = {};
+        //create a empty list where we will store all req fields has to be updated 
         for (const key of allowedFields) {
             if (req.body[key] !== undefined) {
                 updates[key] = req.body[key];
             }
         }
 
+        //formatting the stored values of fields need to be updated 
         if (updates.symbol) {
             updates.symbol = String(updates.symbol).trim().toUpperCase().replace(/\s+/g, "");
         }
+
+        //log and update the updated time 
         if (updates.entryTime) updates.entryTime = new Date(updates.entryTime);
         if (updates.exitTime) updates.exitTime = new Date(updates.exitTime);
 
+        //update in database
         const trade = await Trade.findOneAndUpdate(
             { _id: req.params.id, userId: req.userId },
             { $set: updates },
