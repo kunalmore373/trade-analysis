@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Trade = require("../models/Trade");
+const Upload = require("../models/Upload");
 const requireAuth = require("../middleware/auth");
 
 const router = express.Router();
@@ -16,6 +17,23 @@ function parseFollowedPlan(val) {
         if (u === "N" || u === "FALSE") return false;
     }
     return undefined;
+}
+
+function parseTradeDate(val) {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+
+    // Match OCR format: "DD/MM HH:MM" (e.g. "12/12 09:20")
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})$/);
+    if (m) {
+        const year = new Date().getFullYear();
+        const [, day, month, hour, min] = m;
+        return new Date(year, Number(month) - 1, Number(day), Number(hour), Number(min));
+    }
+
+    const parsed = new Date(s);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 // GET /api/trades?symbol=RELIANCE&tradeType=I&setupCode=BO&from=2026-12-01&to=2026-12-31
@@ -50,6 +68,84 @@ router.get("/", async (req, res) => {
     } catch (err) {
         console.error("GET /api/trades error:", err.message);
         return res.status(500).json({ error: "Failed to fetch trades" });
+    }
+});
+
+
+// POST /api/trades/bulk — save user-verified OCR rows & mark upload VERIFIED
+router.post("/bulk", async (req, res) => {
+    try {
+        const { uploadId, rows } = req.body;
+
+        if (!uploadId || !mongoose.Types.ObjectId.isValid(uploadId)) {
+            return res.status(400).json({ error: "Valid uploadId is required" });
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+            return res.status(400).json({ error: "At least one trade row is required" });
+        }
+
+        const uploadDoc = await Upload.findOne({ _id: uploadId, userId: req.userId });
+        if (!uploadDoc) {
+            return res.status(404).json({ error: "Upload not found" });
+        }
+
+        const docs = rows.map((r, i) => {
+            const entryTime = parseTradeDate(r.entry_time ?? r.entryTime);
+            const exitTime = parseTradeDate(r.exit_time ?? r.exitTime);
+            if (!entryTime || !exitTime) {
+                throw new Error(`Row #${i + 1}: invalid entry or exit time (use DD/MM HH:MM)`);
+            }
+
+            const followedPlan = parseFollowedPlan(r.followed_plan ?? r.followedPlan);
+            if (followedPlan === undefined) {
+                throw new Error(`Row #${i + 1}: followed_plan must be Y or N`);
+            }
+
+            return {
+                userId: req.userId,
+                uploadId: uploadDoc._id,
+                verified: true,
+                entryTime,
+                exitTime,
+                symbol: String(r.symbol || "").trim().toUpperCase().replace(/\s+/g, ""),
+                side: String(r.side || "").trim().toUpperCase(),
+                tradeType: String(r.trade_type ?? r.tradeType ?? "").trim().toUpperCase(),
+                quantity: Number(r.quantity),
+                entryPrice: Number(r.entry_price ?? r.entryPrice),
+                exitPrice: Number(r.exit_price ?? r.exitPrice),
+                stopLoss:
+                    r.stop_loss !== undefined && r.stop_loss !== null && r.stop_loss !== ""
+                        ? Number(r.stop_loss)
+                        : undefined,
+                target:
+                    r.target !== undefined && r.target !== null && r.target !== ""
+                        ? Number(r.target)
+                        : undefined,
+                setupCode: String(r.setup_code ?? r.setupCode ?? "").trim().toUpperCase(),
+                emotionCode: String(r.emotion_code ?? r.emotionCode ?? "").trim().toUpperCase(),
+                followedPlan,
+                note: r.note ? String(r.note).trim() : "",
+            };
+        });
+
+        const saved = await Trade.insertMany(docs, { runValidators: true });
+
+        uploadDoc.status = "VERIFIED";
+        uploadDoc.correctedReading = rows;
+        await uploadDoc.save();
+
+        return res.status(201).json({
+            message: `Saved ${saved.length} verified trade(s)`,
+            count: saved.length,
+            uploadId: uploadDoc._id,
+            trades: saved,
+        });
+    } catch (err) {
+        if (err.name === "ValidationError" || err.message.startsWith("Row #")) {
+            return res.status(400).json({ error: err.message });
+        }
+        console.error("POST /api/trades/bulk error:", err.message);
+        return res.status(500).json({ error: "Failed to save verified trades" });
     }
 });
 

@@ -3,6 +3,7 @@ import { apiFetch, getToken, setToken } from "./api";
 import AuthForm from "./components/AuthForm";
 import RulesSettings from "./components/RulesSettings";
 import TradeLog from "./components/TradeLog";
+import UploadReview from "./components/UploadReview";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -71,6 +72,17 @@ export default function App() {
               >
                 Risk Rules
               </button>
+
+              <button
+                onClick={() => setTab("upload")}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "upload"
+                  ? "bg-emerald-600 text-white font-medium"
+                  : "text-slate-300 hover:bg-slate-800"
+                  }`}
+              >
+                Upload Photo
+              </button>
+
             </nav>
           </div>
 
@@ -87,9 +99,9 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-8">
-        {tab === "trades" ? (
-          <TradeLog />
-        ) : (
+        {tab === "trades" && <TradeLog />}
+        {tab === "upload" && <UploadReview onSaved={() => setTab("trades")} />}
+        {tab === "rules" && (
           <RulesSettings
             user={user}
             onUserUpdated={setUser}

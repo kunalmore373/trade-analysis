@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 
+// use to directly compare the extracted ocr data 
 const COLUMNS = [
     { key: "entry_time", label: "Entry Time", type: "text" },
     { key: "symbol", label: "Symbol", type: "text" },
@@ -47,6 +48,7 @@ export default function UploadReview() {
         setStatusMsg("");
     }
 
+    // func calling the backend and collecting the OCR data 
     async function handleExtract() {
         if (!file) return;
         setLoading(true);
@@ -57,13 +59,18 @@ export default function UploadReview() {
             const formData = new FormData();
             formData.append("file", file);
 
+
+            // calls the express endpoint with sharing the image from frontend
             const data = await apiFetch("/api/uploads", {
                 method: "POST",
                 body: formData,
             });
 
+            // upddate the upload id
             setUploadId(data.uploadId);
+            // store the recieved data 
             setRows(data.ocr?.rows || []);
+            // display the data 
             setStatusMsg(
                 `Extracted ${data.ocr?.rows?.length || 0} trade(s) from ${data.originalName}. Please review highlighted fields before saving.`
             );
@@ -173,8 +180,8 @@ export default function UploadReview() {
                                         <div
                                             key={rIdx}
                                             className={`bg-slate-900 border rounded-xl p-4 space-y-3 ${flagCount > 0
-                                                    ? "border-amber-500/60"
-                                                    : "border-slate-800"
+                                                ? "border-amber-500/60"
+                                                : "border-slate-800"
                                                 }`}
                                         >
                                             <div className="flex items-center justify-between">
@@ -209,8 +216,8 @@ export default function UploadReview() {
                                                         >
                                                             <label
                                                                 className={`block mb-1 ${flagged
-                                                                        ? "text-amber-300 font-semibold"
-                                                                        : "text-slate-400"
+                                                                    ? "text-amber-300 font-semibold"
+                                                                    : "text-slate-400"
                                                                     }`}
                                                             >
                                                                 {col.label}
@@ -223,8 +230,8 @@ export default function UploadReview() {
                                                                     updateCell(rIdx, col.key, e.target.value)
                                                                 }
                                                                 className={`w-full px-2.5 py-1.5 rounded-lg bg-slate-800 text-white border focus:outline-none ${flagged
-                                                                        ? "border-amber-500 ring-1 ring-amber-500/40"
-                                                                        : "border-slate-700 focus:border-emerald-500"
+                                                                    ? "border-amber-500 ring-1 ring-amber-500/40"
+                                                                    : "border-slate-700 focus:border-emerald-500"
                                                                     }`}
                                                             />
                                                         </div>
@@ -236,15 +243,14 @@ export default function UploadReview() {
                                 })}
 
                                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3 text-sm">
-                                    <span className="text-slate-400">
-                                        Next step (Day 10–11): wire <code className="text-slate-200">POST /api/trades/bulk</code> to save these verified rows.
-                                    </span>
+
                                     <button
                                         type="button"
                                         disabled
                                         className="px-4 py-2 rounded-lg bg-emerald-600/40 text-emerald-100/70 font-medium cursor-not-allowed whitespace-nowrap"
                                     >
-                                        Confirm &amp; Save (Day 10–11)
+
+                                        Confirm &amp; Save
                                     </button>
                                 </div>
                             </>
