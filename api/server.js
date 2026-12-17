@@ -36,6 +36,9 @@ app.get("/api/health", (req, res) => {
 app.use("/api/trades", require("./routes/trades"));
 app.use("/api/account", require("./routes/account"));
 
+//upload route
+app.use("/api/uploads", require("./routes/uploads"));
+
 const PORT = process.env.PORT || 5000;
 
 connectDB()

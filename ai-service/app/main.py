@@ -24,6 +24,7 @@ def health():
     return {"status": "ok"}
 
 
+#main endpoint responsible to undergo OCR pipeline and return JSON data 
 @app.post("/extract-trades", response_model=ExtractionResponse)
 async def extract_trades(
     file: UploadFile = File(...),#use to upload a file same as multer in express
