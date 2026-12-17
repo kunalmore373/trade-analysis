@@ -3,7 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const connectDB = require("./config/db");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const authRoutes = require("./routes/auth");
 
 // Register all 5 models & indexes on startup

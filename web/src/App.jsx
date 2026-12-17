@@ -56,8 +56,8 @@ export default function App() {
               <button
                 onClick={() => setTab("trades")}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "trades"
-                    ? "bg-emerald-600 text-white font-medium"
-                    : "text-slate-300 hover:bg-slate-800"
+                  ? "bg-emerald-600 text-white font-medium"
+                  : "text-slate-300 hover:bg-slate-800"
                   }`}
               >
                 Trade Log
@@ -65,8 +65,8 @@ export default function App() {
               <button
                 onClick={() => setTab("rules")}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "rules"
-                    ? "bg-emerald-600 text-white font-medium"
-                    : "text-slate-300 hover:bg-slate-800"
+                  ? "bg-emerald-600 text-white font-medium"
+                  : "text-slate-300 hover:bg-slate-800"
                   }`}
               >
                 Risk Rules
@@ -100,3 +100,4 @@ export default function App() {
     </div>
   );
 }
+

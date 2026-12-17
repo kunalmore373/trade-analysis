@@ -24,33 +24,37 @@ function sanitizeUser(user) {
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
     try {
-        const { name, email, password, consentAccepted, capital } = req.body;
+        const { name, email, password, consentAccepted } = req.body;
         if (!name || !email || !password) {
             return res.status(400).json({ error: "Name, email, and password are required" });
         }
         if (password.length < 6) {
             return res.status(400).json({ error: "Password must be at least 6 characters" });
         }
-        if (consentAccepted !== true) {
-            return res.status(400).json({ error: "Data processing consent is required" });
+        if (!consentAccepted) {
+            return res.status(400).json({ error: "DPDP data consent is required to register" });
         }
 
-        const existing = await User.findOne({ email: email.toLowerCase().trim() });
+        const cleanEmail = email.toLowerCase().trim();
+        const existing = await User.findOne({ email: cleanEmail });
         if (existing) {
-            return res.status(409).json({ error: "Email already registered" });
+            return res.status(409).json({ error: "Email is already registered" });
         }
 
-        const passwordHash = await bcrypt.hash(password, 20);
+        const passwordHash = await bcrypt.hash(password, 10);
         const user = await User.create({
-            name,
-            email,
+            name: name.trim(),
+            email: cleanEmail,
             passwordHash,
-            capital: capital && Number(capital) > 0 ? Number(capital) : 100000,
             consentAcceptedAt: new Date(),
         });
 
-        return res.status(201).json({ token: signToken(user._id), user: sanitizeUser(user) });//create and store the user token and also return structure user detail by sanitize user func
+        return res.status(201).json({ token: signToken(user._id), user: sanitizeUser(user) });
     } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ error: "Email is already registered" });
+        }
+        console.error("Register error:", err.message);
         return res.status(500).json({ error: "Registration failed" });
     }
 });
@@ -73,8 +77,9 @@ router.post("/login", async (req, res) => {
             return res.status(401).json({ error: "Invalid credentials" });
         }
 
-        return res.json({ token: signToken(user._id), user: sanitizeUser(user) }); //similar to register create a token so no user has to again has to store the token
-    } catch {
+        return res.json({ token: signToken(user._id), user: sanitizeUser(user) });
+    } catch (err) {
+        console.error("Login error:", err.message);
         return res.status(500).json({ error: "Login failed" });
     }
 });
@@ -106,7 +111,7 @@ router.put("/rules", requireAuth, async (req, res) => {
         const user = await User.findByIdAndUpdate(
             req.userId,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
         if (!user) return res.status(404).json({ error: "User not found" });
         return res.json({ user: sanitizeUser(user) });
