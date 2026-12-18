@@ -19,12 +19,13 @@ const COLUMNS = [
     { key: "note", label: "Note", type: "text" },
 ];
 
-export default function UploadReview() {
+export default function UploadReview({ onSaved }) {
     const [file, setFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState("");
     const [uploadId, setUploadId] = useState(null);
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [statusMsg, setStatusMsg] = useState("");
 
@@ -97,6 +98,23 @@ export default function UploadReview() {
         const unclear = row.unclear_fields || [];
         const doubtful = row.doubtful_fields || [];
         return unclear.includes(key) || doubtful.includes(key);
+    }
+
+    async function handleConfirmSave() {
+        if (!uploadId || rows.length === 0) return;
+        setSaving(true);
+        setError("");
+        try {
+            await apiFetch("/api/trades/bulk", {
+                method: "POST",
+                body: JSON.stringify({ uploadId, rows }),
+            });
+            if (onSaved) onSaved();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
     }
 
     return (
@@ -246,11 +264,11 @@ export default function UploadReview() {
 
                                     <button
                                         type="button"
-                                        disabled
-                                        className="px-4 py-2 rounded-lg bg-emerald-600/40 text-emerald-100/70 font-medium cursor-not-allowed whitespace-nowrap"
+                                        disabled={saving || !uploadId || rows.length === 0}
+                                        onClick={handleConfirmSave}
+                                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-medium cursor-pointer whitespace-nowrap"
                                     >
-
-                                        Confirm &amp; Save
+                                        {saving ? "Saving..." : `Confirm & Save ${rows.length} Trade(s)`}
                                     </button>
                                 </div>
                             </>

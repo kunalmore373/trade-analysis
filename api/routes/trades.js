@@ -89,6 +89,7 @@ router.post("/bulk", async (req, res) => {
             return res.status(404).json({ error: "Upload not found" });
         }
 
+        //convert the date and time to javascript data so mongodb can access it
         const docs = rows.map((r, i) => {
             const entryTime = parseTradeDate(r.entry_time ?? r.entryTime);
             const exitTime = parseTradeDate(r.exit_time ?? r.exitTime);
@@ -96,6 +97,8 @@ router.post("/bulk", async (req, res) => {
                 throw new Error(`Row #${i + 1}: invalid entry or exit time (use DD/MM HH:MM)`);
             }
 
+
+            // convert Y/N from OCR to boolean 
             const followedPlan = parseFollowedPlan(r.followed_plan ?? r.followedPlan);
             if (followedPlan === undefined) {
                 throw new Error(`Row #${i + 1}: followed_plan must be Y or N`);
