@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Trade = require("../models/Trade");
 const Upload = require("../models/Upload");
 const requireAuth = require("../middleware/auth");
+const { computeTradeMetrics } = require("../services/charges");
 
 const router = express.Router();
 
@@ -104,6 +105,25 @@ router.post("/bulk", async (req, res) => {
                 throw new Error(`Row #${i + 1}: followed_plan must be Y or N`);
             }
 
+            const side = String(r.side || "").trim().toUpperCase();
+            const tradeType = String(r.trade_type ?? r.tradeType ?? "").trim().toUpperCase();
+            const quantity = Number(r.quantity);
+            const entryPrice = Number(r.entry_price ?? r.entryPrice);
+            const exitPrice = Number(r.exit_price ?? r.exitPrice);
+            const stopLoss =
+                r.stop_loss !== undefined && r.stop_loss !== null && r.stop_loss !== ""
+                    ? Number(r.stop_loss)
+                    : undefined;
+
+            const metrics = computeTradeMetrics({
+                side,
+                tradeType,
+                quantity,
+                entryPrice,
+                exitPrice,
+                stopLoss,
+            });
+
             return {
                 userId: req.userId,
                 uploadId: uploadDoc._id,
@@ -128,6 +148,11 @@ router.post("/bulk", async (req, res) => {
                 emotionCode: String(r.emotion_code ?? r.emotionCode ?? "").trim().toUpperCase(),
                 followedPlan,
                 note: r.note ? String(r.note).trim() : "",
+                charges: metrics.charges,
+                grossPnl: metrics.grossPnl,
+                netPnl: metrics.netPnl,
+                riskAmount: metrics.riskAmount,
+                rMultiple: metrics.rMultiple,
             };
         });
 
@@ -179,6 +204,15 @@ router.post("/", async (req, res) => {
             });
         }
 
+        const metrics = computeTradeMetrics({
+            side: String(side).trim().toUpperCase(),
+            tradeType: String(tradeType).trim().toUpperCase(),
+            quantity: Number(quantity),
+            entryPrice: Number(entryPrice),
+            exitPrice: Number(exitPrice),
+            stopLoss: stopLoss !== undefined && stopLoss !== null && stopLoss !== "" ? Number(stopLoss) : undefined,
+        });
+
         const trade = await Trade.create({
             userId: req.userId,
             entryTime: new Date(entryTime),
@@ -197,6 +231,11 @@ router.post("/", async (req, res) => {
             note: note ? String(note).trim() : "",
             source: "manual",
             verified: true,
+            charges: metrics.charges,
+            grossPnl: metrics.grossPnl,
+            netPnl: metrics.netPnl,
+            riskAmount: metrics.riskAmount,
+            rMultiple: metrics.rMultiple,
         });
 
         return res.status(201).json({ trade });
@@ -210,14 +249,14 @@ router.post("/", async (req, res) => {
 });
 
 // PUT /api/trades/:id
-//use to update any values of the trade schemas 
+// use to update any values of the trade schema and recompute charges/PnL
 router.put("/:id", async (req, res) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({ error: "Invalid trade ID" });
         }
 
-        //ONLY GIVEN FIELDS ARE ALLOWED TO UPDATE
+        // ONLY GIVEN FIELDS ARE ALLOWED TO UPDATE
         const allowedFields = [
             "entryTime",
             "symbol",
@@ -237,36 +276,50 @@ router.put("/:id", async (req, res) => {
         ];
 
         const updates = {};
-        //create a empty list where we will store all req fields has to be updated 
         for (const key of allowedFields) {
             if (req.body[key] !== undefined) {
                 updates[key] = req.body[key];
             }
         }
 
-        //formatting the stored values of fields need to be updated 
         if (updates.symbol) {
             updates.symbol = String(updates.symbol).trim().toUpperCase().replace(/\s+/g, "");
         }
-
-        //log and update the updated time 
         if (updates.entryTime) updates.entryTime = new Date(updates.entryTime);
+        if (updates.exitTime) updates.exitTime = new Date(updates.exitTime);
         if (updates.followedPlan !== undefined) {
             updates.followedPlan = parseFollowedPlan(updates.followedPlan);
         }
 
-        //update in database
-        const trade = await Trade.findOneAndUpdate(
-            { _id: req.params.id, userId: req.userId },
-            { $set: updates },
-            { new: true, runValidators: true }
-        );
+        const existing = await Trade.findOne({
+            _id: req.params.id,
+            userId: req.userId,
+        });
 
-        if (!trade) {
+        if (!existing) {
             return res.status(404).json({ error: "Trade not found" });
         }
 
-        return res.json({ trade });
+        Object.assign(existing, updates);
+
+        const metrics = computeTradeMetrics({
+            side: existing.side,
+            tradeType: existing.tradeType,
+            quantity: existing.quantity,
+            entryPrice: existing.entryPrice,
+            exitPrice: existing.exitPrice,
+            stopLoss: existing.stopLoss,
+        });
+
+        existing.charges = metrics.charges;
+        existing.grossPnl = metrics.grossPnl;
+        existing.netPnl = metrics.netPnl;
+        existing.riskAmount = metrics.riskAmount;
+        existing.rMultiple = metrics.rMultiple;
+
+        await existing.save();
+
+        return res.json({ trade: existing });
     } catch (err) {
         if (err.name === "ValidationError") {
             return res.status(400).json({ error: err.message });
