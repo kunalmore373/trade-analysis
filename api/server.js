@@ -39,6 +39,8 @@ app.use("/api/account", require("./routes/account"));
 //upload route
 app.use("/api/uploads", require("./routes/uploads"));
 
+app.use("/api/stats", require("./routes/stats"));
+
 const PORT = process.env.PORT || 5000;
 
 connectDB()
