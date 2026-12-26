@@ -42,6 +42,9 @@ app.use("/api/uploads", require("./routes/uploads"));
 // stats routes 
 app.use("/api/stats", require("./routes/stats"));
 
+//flags routes
+app.use("/api/flags", require("./routes/flags"));
+
 const PORT = process.env.PORT || 5000;
 
 connectDB()
