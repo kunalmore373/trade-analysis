@@ -1,4 +1,4 @@
-const RULE_VERSION = "1.0";
+const RULE_VERSION = "v1.0";
 
 function round2(n) {
     return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -10,8 +10,9 @@ function getDayKey(dateVal) {
 }
 
 /**
- * Evaluates 7 deterministic trading mistake rules against verified trades
- * and the user's saved capital + risk rules.
+ * Evaluates the 7 blueprint mistake rules matching Flag.js enum:
+ * NO_STOP_LOSS, STOP_LOSS_IGNORED, REVENGE_TRADE, OVERTRADING,
+ * OVERSIZED_RISK, EARLY_EXIT, INTRADAY_TURNED_SWING.
  */
 function detectMistakes(rawTrades, user) {
     const trades = [...rawTrades].sort(
@@ -31,99 +32,104 @@ function detectMistakes(rawTrades, user) {
     for (const t of trades) {
         const net = Number(t.netPnl || 0);
         const lossCost = net < 0 ? round2(Math.abs(net)) : 0;
-        const dayKey = getDayKey(t.entryTime);
-        const countToday = (dailyCount.get(dayKey) || 0) + 1;
-        dailyCount.set(dayKey, countToday);
+        const entryDay = getDayKey(t.entryTime);
+        const exitDay = t.exitTime ? getDayKey(t.exitTime) : entryDay;
+
+        const countToday = (dailyCount.get(entryDay) || 0) + 1;
+        dailyCount.set(entryDay, countToday);
 
         // 1. NO_STOP_LOSS
         if (t.stopLoss === undefined || t.stopLoss === null) {
             flags.push({
                 tradeId: t._id,
-                ruleCode: "NO_STOP_LOSS",
+                mistakeType: "NO_STOP_LOSS",
                 ruleVersion: RULE_VERSION,
-                severity: "HIGH",
                 estimatedCost: lossCost,
-                message: `${t.symbol} was entered without a stop-loss.`,
             });
         }
 
-        // 2. BROKE_PLAN
-        if (t.followedPlan === false) {
+        // 2. STOP_LOSS_IGNORED (lost > 1.2x planned risk)
+        if (t.rMultiple !== null && t.rMultiple !== undefined && t.rMultiple < -1.2) {
             flags.push({
                 tradeId: t._id,
-                ruleCode: "BROKE_PLAN",
+                mistakeType: "STOP_LOSS_IGNORED",
                 ruleVersion: RULE_VERSION,
-                severity: "HIGH",
                 estimatedCost: lossCost,
-                message: `${t.symbol} was marked as not following your trading plan.`,
             });
         }
 
-        // 3. OVERSIZED_RISK
-        if (t.riskAmount !== null && t.riskAmount !== undefined && t.riskAmount > maxRiskRupees) {
-            flags.push({
-                tradeId: t._id,
-                ruleCode: "OVERSIZED_RISK",
-                ruleVersion: RULE_VERSION,
-                severity: "HIGH",
-                estimatedCost: lossCost,
-                message: `Risk ₹${round2(t.riskAmount)} exceeded your ${maxRiskPct}% limit (₹${round2(maxRiskRupees)}).`,
-            });
-        }
-
-        // 4. OVERTRADING
-        if (countToday > maxTradesPerDay) {
-            flags.push({
-                tradeId: t._id,
-                ruleCode: "OVERTRADING",
-                ruleVersion: RULE_VERSION,
-                severity: "MEDIUM",
-                estimatedCost: lossCost,
-                message: `Trade #${countToday} on ${dayKey} exceeded your max of ${maxTradesPerDay}/day.`,
-            });
-        }
-
-        // 5. REVENGE_TRADE
+        // 3. REVENGE_TRADE (entered within coolingOffMinutes after a loss)
         if (lastLossExitTime) {
-            const gapMinutes = (new Date(t.entryTime) - lastLossExitTime) / 60000; // gets the diff in time between the curr and  last loss trade 
-            if (gapMinutes >= 0 && gapMinutes < coolingOffMinutes) { // check if the diff in time is less than coolingOffMin-> Revenge trade 
+            const gapMinutes = (new Date(t.entryTime) - lastLossExitTime) / 60000;
+            if (gapMinutes >= 0 && gapMinutes < coolingOffMinutes) {
                 flags.push({
                     tradeId: t._id,
-                    ruleCode: "REVENGE_TRADE",
+                    mistakeType: "REVENGE_TRADE",
                     ruleVersion: RULE_VERSION,
-                    severity: "HIGH",
                     estimatedCost: lossCost,
-                    message: `Entered ${Math.round(gapMinutes)} min after a loss (cooling-off: ${coolingOffMinutes} min).`,
                 });
             }
         }
 
-        // 6. FOMO_ENTRY
-        const emotion = String(t.emotionCode || "").toUpperCase();
-        if (["FOMO", "GREED", "IMPULSE"].includes(emotion)) {
+        // 4. OVERTRADING (exceeded maxTradesPerDay)
+        if (countToday > maxTradesPerDay) {
             flags.push({
                 tradeId: t._id,
-                ruleCode: "FOMO_ENTRY",
+                mistakeType: "OVERTRADING",
                 ruleVersion: RULE_VERSION,
-                severity: "MEDIUM",
                 estimatedCost: lossCost,
-                message: `${t.symbol} was tagged with emotional state "${emotion}".`,
             });
         }
 
-        // 7. SL_VIOLATION (lost more than 1.2x planned risk)
-        if (t.rMultiple !== null && t.rMultiple !== undefined && t.rMultiple < -1.2) {
+        // 5. OVERSIZED_RISK (planned risk > capital * maxRiskPct%)
+        if (
+            t.riskAmount !== null &&
+            t.riskAmount !== undefined &&
+            t.riskAmount > maxRiskRupees
+        ) {
             flags.push({
                 tradeId: t._id,
-                ruleCode: "SL_VIOLATION",
+                mistakeType: "OVERSIZED_RISK",
                 ruleVersion: RULE_VERSION,
-                severity: "HIGH",
                 estimatedCost: lossCost,
-                message: `${t.symbol} closed at ${t.rMultiple}R (beyond planned -1R stop-loss).`,
             });
         }
 
-        // Track last losing trade exit time for REVENGE_TRADE check on next trade
+        // 6. EARLY_EXIT (winning trade exited before reaching 50% of planned target move)
+        if (
+            t.target !== undefined &&
+            t.target !== null &&
+            t.entryPrice !== undefined &&
+            t.exitPrice !== undefined &&
+            net > 0
+        ) {
+            const plannedMove =
+                t.side === "B" ? t.target - t.entryPrice : t.entryPrice - t.target;
+            const actualMove =
+                t.side === "B" ? t.exitPrice - t.entryPrice : t.entryPrice - t.exitPrice;
+
+            if (plannedMove > 0 && actualMove < plannedMove * 0.5) {
+                const missedProfit = round2((plannedMove - actualMove) * t.quantity);
+                flags.push({
+                    tradeId: t._id,
+                    mistakeType: "EARLY_EXIT",
+                    ruleVersion: RULE_VERSION,
+                    estimatedCost: missedProfit,
+                });
+            }
+        }
+
+        // 7. INTRADAY_TURNED_SWING (marked Intraday "I" but exited on a later day)
+        if (t.tradeType === "I" && exitDay !== entryDay) {
+            flags.push({
+                tradeId: t._id,
+                mistakeType: "INTRADAY_TURNED_SWING",
+                ruleVersion: RULE_VERSION,
+                estimatedCost: lossCost,
+            });
+        }
+
+        // Track last losing trade exit time for the next trade's REVENGE_TRADE check
         if (net < 0 && t.exitTime) {
             lastLossExitTime = new Date(t.exitTime);
         }

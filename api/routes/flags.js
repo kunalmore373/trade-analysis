@@ -9,7 +9,6 @@ const router = express.Router();
 router.use(requireAuth);
 
 // GET /api/flags — list stored mistake flags for current user
-// use when user require to get all violation(flags) made by user 
 router.get("/", async (req, res) => {
     try {
         const flags = await Flag.find({ userId: req.userId })
@@ -56,11 +55,9 @@ router.post("/scan", async (req, res) => {
                     detected.map((f) => ({
                         userId: req.userId,
                         tradeId: f.tradeId,
-                        ruleCode: f.ruleCode,
+                        mistakeType: f.mistakeType,
                         ruleVersion: f.ruleVersion,
-                        severity: f.severity,
                         estimatedCost: f.estimatedCost,
-                        message: f.message,
                     }))
                 )
                 : [];
