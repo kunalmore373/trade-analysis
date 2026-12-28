@@ -4,11 +4,12 @@ import AuthForm from "./components/AuthForm";
 import RulesSettings from "./components/RulesSettings";
 import TradeLog from "./components/TradeLog";
 import UploadReview from "./components/UploadReview";
+import Dashboard from "./components/Dashboard";
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [tab, setTab] = useState("trades");
+  const [tab, setTab] = useState("dashboard");
 
   useEffect(() => {
     async function loadUser() {
@@ -55,6 +56,15 @@ export default function App() {
             </span>
             <nav className="flex items-center gap-2 text-sm">
               <button
+                onClick={() => setTab("dashboard")}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "dashboard"
+                  ? "bg-emerald-600 text-white font-medium"
+                  : "text-slate-300 hover:bg-slate-800"
+                  }`}
+              >
+                Dashboard
+              </button>
+              <button
                 onClick={() => setTab("trades")}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "trades"
                   ? "bg-emerald-600 text-white font-medium"
@@ -62,6 +72,15 @@ export default function App() {
                   }`}
               >
                 Trade Log
+              </button>
+              <button
+                onClick={() => setTab("upload")}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "upload"
+                  ? "bg-emerald-600 text-white font-medium"
+                  : "text-slate-300 hover:bg-slate-800"
+                  }`}
+              >
+                Upload Photo
               </button>
               <button
                 onClick={() => setTab("rules")}
@@ -72,17 +91,6 @@ export default function App() {
               >
                 Risk Rules
               </button>
-
-              <button
-                onClick={() => setTab("upload")}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${tab === "upload"
-                  ? "bg-emerald-600 text-white font-medium"
-                  : "text-slate-300 hover:bg-slate-800"
-                  }`}
-              >
-                Upload Photo
-              </button>
-
             </nav>
           </div>
 
@@ -99,6 +107,7 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-8">
+        {tab === "dashboard" && <Dashboard />}
         {tab === "trades" && <TradeLog />}
         {tab === "upload" && <UploadReview onSaved={() => setTab("trades")} />}
         {tab === "rules" && (
@@ -112,4 +121,3 @@ export default function App() {
     </div>
   );
 }
-
